@@ -77,14 +77,14 @@ LABEL org.opencontainers.image.title="FreePBX 17 + Asterisk 22 LTS + MariaDB (AR
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# 1. Pasang security patch Debian 12 terbaru + paket runtime Lite (TANPA nodejs, npm, fail2ban, build-essential, & ffmpeg)
+# 1. Pasang security patch Debian 12 terbaru + paket runtime Lite (nodejs minimal untuk core/pm2; TANPA npm, fail2ban, build-essential, & ffmpeg)
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     apache2 libapache2-mod-php8.2 \
     mariadb-server mariadb-client \
     php8.2 php8.2-cli php8.2-common php8.2-curl php8.2-gd php8.2-intl \
     php8.2-mbstring php8.2-mysql php8.2-xml php8.2-zip php8.2-bcmath \
     php8.2-ldap php8.2-soap php8.2-sqlite3 \
-    cron \
+    nodejs cron \
     unixodbc odbc-mariadb libodbc2 \
     sox libsox-fmt-mp3 mpg123 lame sqlite3 \
     curl wget ca-certificates gnupg dirmngr tzdata procps sudo iproute2 \
@@ -160,14 +160,13 @@ RUN set -eux; \
     printf "[MySQL-asteriskcdrdb]\nDescription=MySQL connection to asteriskcdrdb\nDriver=MySQL\nServer=localhost\nDatabase=asteriskcdrdb\nPort=3306\nSocket=/run/mysqld/mysqld.sock\nOption=3\n" \
         > /etc/odbc.ini
 
-# 6. Unduh (atau gunakan pre-fetched cache dari CI) & instal FreePBX 17 Lite (tanpa modul ucp & pm2) + pindahkan state awal ke /opt/init
+# 6. Unduh (atau gunakan pre-fetched cache dari CI) & instal FreePBX 17 Lite (tanpa modul ucp; pm2 dipertahankan karena diwajibkan Core saat Apply Config/reload) + pindahkan state awal ke /opt/init
 # Catatan:
-# - Installer ./install -n FreePBX 17 (installcommand.class.php:321) secara hardcoded mengecek `node --version`,
-#   sehingga paket `nodejs` (tanpa `npm`) dipasang sementara lalu dihapus (`apt-get purge --auto-remove`) di layer yang sama agar 0 MB sisa.
+# - Paket `npm` dipasang sementara hanya saat instalasi `pm2` lalu langsung dihapus (`apt-get purge --auto-remove npm`) di layer yang sama untuk membuang ~450 paket Debian `node-*` (~250 MB).
 COPY cache/ /tmp/cache/
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends nodejs; \
+    apt-get install -y --no-install-recommends npm; \
     if [ -s /tmp/cache/freepbx-17.0-latest.tgz ]; then \
         echo "[INFO] Menggunakan pre-fetched FreePBX tarball dari /tmp/cache/"; \
         mv /tmp/cache/freepbx-17.0-latest.tgz /tmp/freepbx.tgz; \
@@ -189,8 +188,7 @@ RUN set -eux; \
     mkdir -p /usr/src/freepbx; \
     tar xzf /tmp/freepbx.tgz --strip-components=1 -C /usr/src/freepbx; \
     rm -rf /tmp/freepbx.tgz /tmp/cache; \
-    rm -rf /usr/src/freepbx/amp_conf/htdocs/admin/modules/ucp \
-           /usr/src/freepbx/amp_conf/htdocs/admin/modules/pm2; \
+    rm -rf /usr/src/freepbx/amp_conf/htdocs/admin/modules/ucp; \
     mkdir -p /run/mysqld; \
     chown -R mysql:mysql /run/mysqld /var/lib/mysql; \
     service mariadb start; \
@@ -229,9 +227,9 @@ RUN set -eux; \
     mv /var/lib/asterisk/sounds/custom /opt/init/sounds-custom; \
     mkdir -p /var/lib/mysql /etc/asterisk /var/spool/asterisk \
              /var/lib/asterisk/keys /var/lib/asterisk/moh /var/lib/asterisk/sounds/custom; \
-    apt-get purge -y --auto-remove nodejs; \
+    apt-get purge -y --auto-remove npm; \
     asterisk -V; \
-    rm -rf /var/lib/apt/lists/* /usr/src/freepbx /tmp/* /var/tmp/* \
+    rm -rf /var/lib/apt/lists/* /usr/src/freepbx /tmp/* /var/tmp/* /root/.npm /home/asterisk/.npm \
            /usr/share/doc/* /usr/share/man/* /usr/share/info/* \
            /var/log/asterisk/* /var/log/mysql/* /var/log/apache2/*
 
