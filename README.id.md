@@ -32,10 +32,10 @@ Image Docker mandiri (*pre-initialized*) **FreePBX 17 Stable + Asterisk 22 LTS +
 
 ## Tag yang Tersedia & Perbandingan Edisi
 
-| Tag | Arsitektur | Edisi | Perbedaan Modul & Runtime | Perangkat yang Disarankan |
-| :--- | :--- | :--- | :--- | :--- |
-| `ltfnproject/freepbx:latest`<br>`ltfnproject/freepbx:17-ast22` | `linux/amd64` | **Standar** | 31+ modul lengkap termasuk **UCP**, **PM2** (`nodejs`), dan **Fail2Ban** bawaan | PC/Server x86_64, VM Proxmox / VMware / VirtualBox (RAM ≥ 2 GB) |
-| `ltfnproject/freepbx:arm64`<br>`ltfnproject/freepbx:17-ast22-arm64` | `linux/arm64` | **Lite / STB** | Inti teleponi & Web Admin **tanpa UCP, PM2 (`nodejs`/`npm`), maupun Fail2Ban**; binary Asterisk di-*strip* + tuning MariaDB hemat RAM (`64M` buffer pool). **Video Call SIP (`h264`/`vp8`) tetap berjalan penuh.** | STB Armbian (Amlogic/Rockchip/Allwinner), Raspberry Pi 4/5, Orange Pi (RAM 1–2 GB, eMMC/SD Card) |
+| Tag | Arsitektur | Edisi | Ukuran Download | Perbedaan Modul & Runtime | Perangkat yang Disarankan |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `ltfnproject/freepbx:latest`<br>`ltfnproject/freepbx:17-ast22` | `linux/amd64` | **Standar** | ~495 MB | 31+ modul lengkap termasuk **UCP**, **PM2** (`nodejs`/`npm`), dan **Fail2Ban** bawaan | PC/Server x86_64, VM Proxmox / VMware / VirtualBox (RAM ≥ 2 GB) |
+| `ltfnproject/freepbx:arm64`<br>`ltfnproject/freepbx:17-ast22-arm64` | `linux/arm64` | **Lite / STB** | **~362 MB** | Inti teleponi & Web Admin **tanpa UCP, `npm`, maupun Fail2Ban** (tetap membawa `nodejs` minimal + `pm2` yang diwajibkan Core FreePBX 17 untuk *Apply Config*); binary Asterisk di-*strip* + tuning MariaDB hemat RAM (`64M` buffer pool). **Video Call SIP (`h264`/`vp8`) tetap berjalan penuh.** | STB Armbian (Amlogic/Rockchip/Allwinner), Raspberry Pi 4/5, Orange Pi (RAM 1–2 GB, eMMC/SD Card) |
 
 ---
 
@@ -106,7 +106,8 @@ Untuk menjalankan FreePBX pada **STB Armbian TV Box, Raspberry Pi 4/5, atau Oran
     image: ltfnproject/freepbx:arm64
 ```
 
-- **Hemat RAM & Penyimpanan eMMC/SD Card:** Menghapus `nodejs`/`npm`, `ucp`, `pm2`, dan `fail2ban`, memangkas simbol debug binary Asterisk (`strip`), serta menyertakan konfigurasi MariaDB hemat memori (`innodb_buffer_pool_size = 64M`, `performance_schema = OFF`) yang ringan untuk perangkat RAM 1–2 GB.
+- **Hemat RAM & Penyimpanan eMMC/SD Card (~362 MB download):** Menghapus `ucp`, `npm` (~450 paket Debian `node-*`), dan `fail2ban` (tetap mempertahankan `nodejs` minimal + `pm2` agar *Apply Config* / `fwconsole reload` FreePBX 17 berjalan mulus), memangkas simbol debug binary Asterisk (`strip`), serta menyertakan konfigurasi MariaDB hemat memori (`innodb_buffer_pool_size = 64M`, `performance_schema = OFF`).
+- **Hasil Uji Nyata di STB Armbian:** Teruji di STB Armbian ARMv8 4-core (RAM 1,74 GiB, eMMC 14,1 GiB) saat **1 Video Call SIP aktif (~2,5 Mbps)** — beban CPU total hanya **15%** (`asterisk` 10,8%, suhu 46°C), RAM total terpakai **842 MiB (47%)** dengan sisa *available* **945 MiB** (`mariadbd` 101 MB, `asterisk` 85 MB, `node` 58 MB).
 - **Fitur Teleponi & Video Call Tetap Utuh:** Seluruh fitur inti PBX (ekstensi PJSIP, SIP Trunk, IVR, Ring Groups, Queues, Voicemail, Call Recording, CDR via ODBC, Music on Hold, hingga **Video Call SIP H.264/VP8**) tetap berfungsi sama seperti edisi `amd64`.
 
 ---

@@ -32,10 +32,10 @@ A self-contained, pre-initialized **FreePBX 17 Stable + Asterisk 22 LTS + MariaD
 
 ## Available Tags & Edition Comparison
 
-| Tag | Architecture | Edition | Modules & Runtime Differences | Recommended Hardware |
-| :--- | :--- | :--- | :--- | :--- |
-| `ltfnproject/freepbx:latest`<br>`ltfnproject/freepbx:17-ast22` | `linux/amd64` | **Standard** | Full 31+ modules including **UCP**, **PM2** (`nodejs`), and built-in **Fail2Ban** | x86_64 PCs, Linux servers, Proxmox / VMware / VirtualBox VMs (≥ 2 GB RAM) |
-| `ltfnproject/freepbx:arm64`<br>`ltfnproject/freepbx:17-ast22-arm64` | `linux/arm64` | **Lite / STB** | Core telephony & Web Admin **without UCP, PM2 (`nodejs`/`npm`), or Fail2Ban**; stripped Asterisk binaries + low-RAM MariaDB tuning (`64M` buffer pool). **SIP Video Call (`h264`/`vp8`) remains fully supported.** | Armbian TV Boxes (STB), Raspberry Pi 4/5, Orange Pi, NanoPi (1–2 GB RAM, eMMC/SD Card) |
+| Tag | Architecture | Edition | Compressed Size | Modules & Runtime Differences | Recommended Hardware |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `ltfnproject/freepbx:latest`<br>`ltfnproject/freepbx:17-ast22` | `linux/amd64` | **Standard** | ~495 MB | Full 31+ modules including **UCP**, **PM2** (`nodejs`/`npm`), and built-in **Fail2Ban** | x86_64 PCs, Linux servers, Proxmox / VMware / VirtualBox VMs (≥ 2 GB RAM) |
+| `ltfnproject/freepbx:arm64`<br>`ltfnproject/freepbx:17-ast22-arm64` | `linux/arm64` | **Lite / STB** | **~362 MB** | Core telephony & Web Admin **without UCP, `npm`, or Fail2Ban** (keeps minimal `nodejs` + `pm2` required by FreePBX 17 Core for *Apply Config*); stripped Asterisk binaries + low-RAM MariaDB tuning (`64M` buffer pool). **SIP Video Call (`h264`/`vp8`) remains fully supported.** | Armbian TV Boxes (STB), Raspberry Pi 4/5, Orange Pi, NanoPi (1–2 GB RAM, eMMC/SD Card) |
 
 ---
 
@@ -106,7 +106,8 @@ To deploy on **Armbian TV Boxes (STB), Raspberry Pi 4/5, or Orange Pi (`aarch64`
     image: ltfnproject/freepbx:arm64
 ```
 
-- **Low-RAM & Flash-Friendly:** Removes `nodejs`/`npm`, `ucp`, `pm2`, and `fail2ban`, strips debug symbols from Asterisk binaries/modules, and ships a pre-tuned MariaDB configuration (`innodb_buffer_pool_size = 64M`, `performance_schema = OFF`) suitable for 1–2 GB RAM devices.
+- **Low-RAM & Flash-Friendly (~362 MB download):** Removes `ucp`, `npm` (~450 Debian `node-*` packages), and `fail2ban` (keeping only minimal `nodejs` + `pm2` required by FreePBX 17 Core for *Apply Config*), strips debug symbols from Asterisk binaries/modules, and ships a pre-tuned MariaDB configuration (`innodb_buffer_pool_size = 64M`, `performance_schema = OFF`).
+- **Real-World Armbian STB Benchmark:** Verified on a 4-core ARMv8 Armbian TV Box (1.74 GiB RAM, 14.1 GiB eMMC) during an **active SIP Video Call (~2.5 Mbps)** — total host CPU **15%** (`asterisk` 10.8% @ 46°C), total host RAM used **842 MiB (47%)** with **945 MiB still available** (`mariadbd` 101 MB, `asterisk` 85 MB, `node` 58 MB).
 - **Full Core Telephony & Video:** All core PBX features (PJSIP extensions, trunks, IVR, Ring Groups, Queues, Voicemail, Call Recording, CDR via ODBC, Music on Hold, and **H.264/VP8 SIP Video Calls**) work identically to the `amd64` image.
 
 ---

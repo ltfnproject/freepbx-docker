@@ -7,6 +7,8 @@ on:
     paths-ignore:
       - "Dockerfile.arm64"
       - ".github/workflows/docker-publish-arm64.yml"
+      - "README.md"
+      - "README.id.md"
     tags:
       - "v*.*.*"
   pull_request:
@@ -15,6 +17,8 @@ on:
     paths-ignore:
       - "Dockerfile.arm64"
       - ".github/workflows/docker-publish-arm64.yml"
+      - "README.md"
+      - "README.id.md"
   schedule:
     # Rebuild otomatis setiap tanggal 1 pukul 02:00 UTC (09:00 WIB)
     # untuk menarik security backport Debian 12 (PHP 8.2, OpenSSL, MariaDB) & patch Asterisk 22 LTS
