@@ -1,6 +1,7 @@
 # FreePBX 17 + Asterisk 22 LTS + MariaDB (All-in-One Docker)
 
 [![Build, Test, and Publish](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish.yml)
+[![Build ARM64 Lite](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish-arm64.yml/badge.svg)](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish-arm64.yml)
 [![Docker Hub](https://img.shields.io/docker/v/ltfnproject/freepbx?sort=semver&label=Docker%20Hub)](https://hub.docker.com/r/ltfnproject/freepbx)
 [![Docker Image Size](https://img.shields.io/docker/image-size/ltfnproject/freepbx/latest)](https://hub.docker.com/r/ltfnproject/freepbx)
 
@@ -11,7 +12,9 @@ Image Docker mandiri (*pre-initialized*) **FreePBX 17 Stable + Asterisk 22 LTS +
 
 - **Docker Hub:** [hub.docker.com/r/ltfnproject/freepbx](https://hub.docker.com/r/ltfnproject/freepbx)
 - **Source Code:** [github.com/ltfnproject/freepbx-docker](https://github.com/ltfnproject/freepbx-docker)
-- **Arsitektur:** `linux/amd64` *(dikompilasi dengan `--disable BUILD_NATIVE`, kompatibel untuk PC, laptop, VirtualBox, VMware, Proxmox, dan server Linux)*
+- **Arsitektur:**
+  - `linux/amd64` (`:latest`, `:17-ast22`) — Edisi standar lengkap *(dikompilasi dengan `--disable BUILD_NATIVE`, kompatibel untuk PC, laptop, VirtualBox, VMware, Proxmox, dan server Linux)*
+  - `linux/arm64` (`:arm64`, `:17-ast22-arm64`) — **Edisi ARM64 Lite / STB** *(dioptimalkan khusus perangkat hemat RAM seperti STB Armbian TV Box, Raspberry Pi 4/5, dan Orange Pi)*
 
 ---
 
@@ -27,10 +30,12 @@ Image Docker mandiri (*pre-initialized*) **FreePBX 17 Stable + Asterisk 22 LTS +
 
 ---
 
-## Tag yang Tersedia
+## Tag yang Tersedia & Perbandingan Edisi
 
-- `ltfnproject/freepbx:latest` — Rilis terbaru dari branch `main`
-- `ltfnproject/freepbx:17-ast22` — FreePBX 17 Stable + Asterisk 22 LTS
+| Tag | Arsitektur | Edisi | Perbedaan Modul & Runtime | Perangkat yang Disarankan |
+| :--- | :--- | :--- | :--- | :--- |
+| `ltfnproject/freepbx:latest`<br>`ltfnproject/freepbx:17-ast22` | `linux/amd64` | **Standar** | 31+ modul lengkap termasuk **UCP**, **PM2** (`nodejs`), dan **Fail2Ban** bawaan | PC/Server x86_64, VM Proxmox / VMware / VirtualBox (RAM ≥ 2 GB) |
+| `ltfnproject/freepbx:arm64`<br>`ltfnproject/freepbx:17-ast22-arm64` | `linux/arm64` | **Lite / STB** | Inti teleponi & Web Admin **tanpa UCP, PM2 (`nodejs`/`npm`), maupun Fail2Ban**; binary Asterisk di-*strip* + tuning MariaDB hemat RAM (`64M` buffer pool). **Video Call SIP (`h264`/`vp8`) tetap berjalan penuh.** | STB Armbian (Amlogic/Rockchip/Allwinner), Raspberry Pi 4/5, Orange Pi (RAM 1–2 GB, eMMC/SD Card) |
 
 ---
 
@@ -50,6 +55,7 @@ cd freepbx
 ```yaml
 services:
   freepbx:
+    # Gunakan ltfnproject/freepbx:arm64 pada STB Armbian / Raspberry Pi / perangkat ARM64
     image: ltfnproject/freepbx:latest
     container_name: freepbx
     restart: unless-stopped
@@ -92,6 +98,17 @@ docker compose logs -f freepbx
      - *(Opsional — Video Call SIP)*: Pada bagian **Video Codecs**, ubah **Video Support** menjadi `Enabled` lalu centang `h264` dan `vp8`.
      - Klik **Submit → Apply Config**, lalu jalankan `docker compose restart freepbx` satu kali agar konfigurasi transport PJSIP baru aktif sepenuhnya.
 
+### Catatan Khusus ARM64 / STB Armbian (`ltfnproject/freepbx:arm64`)
+
+Untuk menjalankan FreePBX pada **STB Armbian TV Box, Raspberry Pi 4/5, atau Orange Pi (`aarch64`)**, cukup ganti baris `image:` pada `docker-compose.yml`:
+
+```yaml
+    image: ltfnproject/freepbx:arm64
+```
+
+- **Hemat RAM & Penyimpanan eMMC/SD Card:** Menghapus `nodejs`/`npm`, `ucp`, `pm2`, dan `fail2ban`, memangkas simbol debug binary Asterisk (`strip`), serta menyertakan konfigurasi MariaDB hemat memori (`innodb_buffer_pool_size = 64M`, `performance_schema = OFF`) yang ringan untuk perangkat RAM 1–2 GB.
+- **Fitur Teleponi & Video Call Tetap Utuh:** Seluruh fitur inti PBX (ekstensi PJSIP, SIP Trunk, IVR, Ring Groups, Queues, Voicemail, Call Recording, CDR via ODBC, Music on Hold, hingga **Video Call SIP H.264/VP8**) tetap berfungsi sama seperti edisi `amd64`.
+
 ---
 
 ## Environment Variables
@@ -102,7 +119,7 @@ docker compose logs -f freepbx
 | `DB_EMBEDDED` | `TRUE` | Menjalankan MariaDB internal dan *auto-seeding* otomatis bila `./db` masih kosong. |
 | `RTP_START` | `10000` | Batas bawah port RTP UDP (disinkronkan otomatis ke `kvstore_Sipsettings` & `rtp_additional.conf`). |
 | `RTP_FINISH` | `10100` | Batas atas port RTP UDP. *(Tips: hindari rentang terlalu lebar seperti `10000-20000` pada Docker mode bridge karena `docker-proxy` akan memakan RAM besar; rentang 100 port cukup untuk ±50 panggilan suara atau ±12 video call bersamaan.)* |
-| `ENABLE_FAIL2BAN` | `FALSE` | Ubah ke `TRUE` untuk menyalakan Fail2Ban internal *(membutuhkan capability jaringan tambahan)*. |
+| `ENABLE_FAIL2BAN` | `FALSE` | Ubah ke `TRUE` untuk menyalakan Fail2Ban internal *(khusus edisi `:latest` `amd64`; membutuhkan capability jaringan tambahan)*. |
 | `ENABLE_SSL` | `FALSE` | Ubah ke `TRUE` untuk mengaktifkan HTTPS `default-ssl` Apache2 & cookie PHP `secure`. |
 
 ---
@@ -129,7 +146,7 @@ docker exec freepbx asterisk -rx "core show version"
 # Cek koneksi ODBC CDR ke MariaDB
 docker exec freepbx asterisk -rx "odbc show"
 
-# Cek layanan PM2
+# Cek layanan PM2 (khusus edisi :latest amd64)
 docker exec freepbx fwconsole pm2 --list
 
 # Masuk ke CLI Asterisk untuk monitoring panggilan

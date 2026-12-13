@@ -1,6 +1,7 @@
 # FreePBX 17 + Asterisk 22 LTS + MariaDB (All-in-One Docker)
 
 [![Build, Test, and Publish](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish.yml)
+[![Build ARM64 Lite](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish-arm64.yml/badge.svg)](https://github.com/ltfnproject/freepbx-docker/actions/workflows/docker-publish-arm64.yml)
 [![Docker Hub](https://img.shields.io/docker/v/ltfnproject/freepbx?sort=semver&label=Docker%20Hub)](https://hub.docker.com/r/ltfnproject/freepbx)
 [![Docker Image Size](https://img.shields.io/docker/image-size/ltfnproject/freepbx/latest)](https://hub.docker.com/r/ltfnproject/freepbx)
 
@@ -11,7 +12,9 @@ A self-contained, pre-initialized **FreePBX 17 Stable + Asterisk 22 LTS + MariaD
 
 - **Docker Hub:** [hub.docker.com/r/ltfnproject/freepbx](https://hub.docker.com/r/ltfnproject/freepbx)
 - **Source Code:** [github.com/ltfnproject/freepbx-docker](https://github.com/ltfnproject/freepbx-docker)
-- **Architecture:** `linux/amd64` *(compiled with `--disable BUILD_NATIVE`, safe for desktops, laptops, VirtualBox, VMware, Proxmox, and Linux servers)*
+- **Architectures:**
+  - `linux/amd64` (`:latest`, `:17-ast22`) — Standard full edition *(compiled with `--disable BUILD_NATIVE`, safe for desktops, laptops, VirtualBox, VMware, Proxmox, and Linux servers)*
+  - `linux/arm64` (`:arm64`, `:17-ast22-arm64`) — **ARM64 Lite / STB Edition** *(optimized for low-RAM SBCs & Armbian TV Boxes such as Raspberry Pi 4/5, Orange Pi, Amlogic/Rockchip/Allwinner STBs)*
 
 ---
 
@@ -27,10 +30,12 @@ A self-contained, pre-initialized **FreePBX 17 Stable + Asterisk 22 LTS + MariaD
 
 ---
 
-## Available Tags
+## Available Tags & Edition Comparison
 
-- `ltfnproject/freepbx:latest` — Latest build from the `main` branch
-- `ltfnproject/freepbx:17-ast22` — FreePBX 17 Stable + Asterisk 22 LTS
+| Tag | Architecture | Edition | Modules & Runtime Differences | Recommended Hardware |
+| :--- | :--- | :--- | :--- | :--- |
+| `ltfnproject/freepbx:latest`<br>`ltfnproject/freepbx:17-ast22` | `linux/amd64` | **Standard** | Full 31+ modules including **UCP**, **PM2** (`nodejs`), and built-in **Fail2Ban** | x86_64 PCs, Linux servers, Proxmox / VMware / VirtualBox VMs (≥ 2 GB RAM) |
+| `ltfnproject/freepbx:arm64`<br>`ltfnproject/freepbx:17-ast22-arm64` | `linux/arm64` | **Lite / STB** | Core telephony & Web Admin **without UCP, PM2 (`nodejs`/`npm`), or Fail2Ban**; stripped Asterisk binaries + low-RAM MariaDB tuning (`64M` buffer pool). **SIP Video Call (`h264`/`vp8`) remains fully supported.** | Armbian TV Boxes (STB), Raspberry Pi 4/5, Orange Pi, NanoPi (1–2 GB RAM, eMMC/SD Card) |
 
 ---
 
@@ -50,6 +55,7 @@ cd freepbx
 ```yaml
 services:
   freepbx:
+    # Use ltfnproject/freepbx:arm64 on ARM64 / Armbian STB / Raspberry Pi
     image: ltfnproject/freepbx:latest
     container_name: freepbx
     restart: unless-stopped
@@ -92,6 +98,17 @@ docker compose logs -f freepbx
      - *(Optional — SIP Video Calls)*: Under **Video Codecs**, set **Video Support** to `Enabled` and check `h264` and `vp8`.
      - Click **Submit → Apply Config**, then run `docker compose restart freepbx` once so the updated PJSIP transport takes full effect.
 
+### ARM64 / Armbian STB Notes (`ltfnproject/freepbx:arm64`)
+
+To deploy on **Armbian TV Boxes (STB), Raspberry Pi 4/5, or Orange Pi (`aarch64`)**, simply replace the `image:` line in `docker-compose.yml`:
+
+```yaml
+    image: ltfnproject/freepbx:arm64
+```
+
+- **Low-RAM & Flash-Friendly:** Removes `nodejs`/`npm`, `ucp`, `pm2`, and `fail2ban`, strips debug symbols from Asterisk binaries/modules, and ships a pre-tuned MariaDB configuration (`innodb_buffer_pool_size = 64M`, `performance_schema = OFF`) suitable for 1–2 GB RAM devices.
+- **Full Core Telephony & Video:** All core PBX features (PJSIP extensions, trunks, IVR, Ring Groups, Queues, Voicemail, Call Recording, CDR via ODBC, Music on Hold, and **H.264/VP8 SIP Video Calls**) work identically to the `amd64` image.
+
 ---
 
 ## Environment Variables
@@ -102,7 +119,7 @@ docker compose logs -f freepbx
 | `DB_EMBEDDED` | `TRUE` | Runs embedded MariaDB and auto-seeds initial databases if `./db` is empty. |
 | `RTP_START` | `10000` | Lower bound of UDP RTP ports (automatically synced to `kvstore_Sipsettings` & `rtp_additional.conf`). |
 | `RTP_FINISH` | `10100` | Upper bound of UDP RTP ports. *(Tip: avoid wide ranges like `10000-20000` in Docker bridge mode as `docker-proxy` consumes heavy RAM; 100 ports support ~50 concurrent audio calls or ~12 video calls.)* |
-| `ENABLE_FAIL2BAN` | `FALSE` | Set to `TRUE` to start built-in Fail2Ban *(requires extra network capabilities)*. |
+| `ENABLE_FAIL2BAN` | `FALSE` | Set to `TRUE` to start built-in Fail2Ban *(supported on `:latest` `amd64` only; requires extra network capabilities)*. |
 | `ENABLE_SSL` | `FALSE` | Set to `TRUE` to enable Apache2 `default-ssl` HTTPS and PHP `session.cookie_secure`. |
 
 ---
@@ -129,7 +146,7 @@ docker exec freepbx asterisk -rx "core show version"
 # Verify MariaDB ODBC connection for CDR
 docker exec freepbx asterisk -rx "odbc show"
 
-# Check PM2 background processes
+# Check PM2 background processes (:latest amd64 edition only)
 docker exec freepbx fwconsole pm2 --list
 
 # Attach to Asterisk CLI for live call debugging
